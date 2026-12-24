@@ -4,6 +4,14 @@
   programs.niri.enable = true;
   environment.etc."niri/config.kdl".source = ./niri.kdl;
 
+  # Bar and notifications
+  programs.noctalia = {
+    enable = true;
+    systemd.enable = true;
+  };
+  # Battery info for Noctalia
+  services.upower.enable = true;
+
   services.greetd = {
     enable = true;
     settings.default_session = {
@@ -16,9 +24,7 @@
     alacritty
     brightnessctl
     fuzzel
-    mako
     swaylock
-    waybar
     wl-clipboard
     xwayland-satellite
   ];

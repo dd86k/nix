@@ -21,9 +21,6 @@ layout {
 
 prefer-no-csd
 
-spawn-at-startup "waybar"
-spawn-at-startup "mako"
-
 binds {
     Mod+Shift+H { show-hotkey-overlay; }
     Mod+T { spawn "alacritty"; }
