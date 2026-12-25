@@ -7,6 +7,8 @@
     disko.inputs.nixpkgs.follows = "nixpkgs";
   };
 
+  # Keep disko, it lets NixOS understand `disko.devices`, used in
+  # `modules/disk.nix` and `disko.packages.${system}.disko`.
   outputs = { nixpkgs, disko, ... }:
     let
       system = "x86_64-linux";
@@ -15,7 +17,7 @@
         modules = [
           disko.nixosModules.disko
           { networking.hostName = name; }
-          ./hosts/${name}
+          ./configs/${name}
           ./modules/base.nix
           ./modules/disk.nix
           ./modules/desktop.nix

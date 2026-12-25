@@ -37,12 +37,12 @@ work=$(mktemp -d)
 git clone --quiet "$repo" "$work/nix"
 cd "$work/nix"
 
-mapfile -t hosts < <(cd hosts && printf '%s\n' *)
+mapfile -t hosts < <(cd configs && printf '%s\n' *)
 host=
-echo "Which machine is this?"
-PS3="Machine number: "
+echo "Which configuration is this?"
+PS3="Configuration number: "
 select host in "${hosts[@]}"; do [ -n "$host" ] && break; done
-[ -n "$host" ] || die "no machine selected"
+[ -n "$host" ] || die "no configuration selected"
 
 mapfile -t disks < <(list_disks)
 [ ${#disks[@]} -gt 0 ] || die "no disk found"
@@ -74,7 +74,7 @@ for dev in "${disks[@]}"; do
 done
 
 target=$(stable_path "$disk")
-sed -i "s|my\.disk\.device = \".*\";|my.disk.device = \"$target\";|" "hosts/$host/default.nix"
+sed -i "s|my\.disk\.device = \".*\";|my.disk.device = \"$target\";|" "configs/$host/default.nix"
 actual=$(nix eval --raw ".#nixosConfigurations.$host.config.my.disk.device")
 [ "$actual" = "$target" ] || die "could not set the disk, config says $actual"
 
