@@ -1,1 +1,4 @@
 /offline-cache/
+
+# nano tmp files
+*.swp

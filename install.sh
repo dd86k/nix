@@ -186,5 +186,8 @@ if [ ! -e /mnt/home/dd/nix ]; then
 fi
 
 echo
-echo "Done. After rebooting, commit the disk ID from ~/nix:"
-git --no-pager diff
+echo "Done, you can reboot."
+if ! git diff --quiet; then
+    echo "The disk ID is only saved in ~/nix, so rebuild from there:"
+    echo "  sudo nixos-rebuild switch --flake ~/nix#$host"
+fi
