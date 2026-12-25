@@ -43,6 +43,8 @@ in {
             content = if cfg.encrypt then {
               type = "luks";
               name = "cryptroot";
+              # Only read when installing, written by install.sh
+              passwordFile = "/run/luks-password";
               settings.allowDiscards = true;
               content = root;
             } else root;

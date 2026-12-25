@@ -46,6 +46,21 @@ browse() {
     done
 }
 
+# Ask for a password twice without showing it, and print it
+ask_password() {
+    local first second
+    while true; do
+        read -rsp "$1: " first || return 1
+        echo >&2
+        read -rsp "Again: " second || return 1
+        echo >&2
+        if [ -z "$first" ]; then echo "It cannot be empty" >&2
+        elif [ "$first" != "$second" ]; then echo "They do not match" >&2
+        else break; fi
+    done
+    printf '%s' "$first"
+}
+
 # Print writable disks, except those in use (live ISO, offline folder)
 list_disks() {
     local dev
@@ -152,8 +167,8 @@ config=configs/$host/default.nix
 sed -i "s|my\.disk\.device = \".*\";|my.disk.device = \"$target\";|" "$config"
 grep -qF "my.disk.device = \"$target\";" "$config" || die "could not set the disk in $config"
 
-echo
-echo "Installing '$host' to $disk ($target)"
+# Same path as passwordFile in modules/disk.nix
+luks_file=/run/luks-password
 if [ -n "$offline" ]; then
     { read -r system; read -r disko; read -r baked; } < "$offline_dir/configs/$host"
     # The prebuilt system has its disk path baked in, make it lead to the chosen disk
@@ -162,22 +177,56 @@ if [ -n "$offline" ]; then
         ln -sfn "$disk" "$baked"
     fi
     [ "$(realpath "$baked")" = "$disk" ] || die "'$host' was built for $baked, which is another disk"
-    echo "NOTE: $baked below means $disk"
-
     nix copy "${from[@]}" "$disko"
-    "$disko/bin/disko-destroy-format-mount"
-    mountpoint -q /mnt || die "nothing mounted on /mnt, not installing"
-    # The live store is in RAM, copy directly to the disk
-    nix copy "${from[@]}" --to /mnt "$system"
-    nixos-install --system "$system" --no-channel-copy
+    if grep -qF "$luks_file" "$disko/bin/disko-destroy-format-mount"; then encrypt=true; else encrypt=false; fi
 else
-    disko --mode destroy,format,mount --flake "$PWD#$host"
-    mountpoint -q /mnt || die "nothing mounted on /mnt, not installing"
-    nixos-install --flake "$PWD#$host"
+    echo "Reading the configuration"
+    encrypt=$(nix eval ".#nixosConfigurations.$host.config.my.disk.encrypt")
 fi
 
-echo "Password for dd:"
-until nixos-enter --root /mnt -c 'passwd dd'; do echo "Try again"; done
+echo
+echo "NOTE: Passwords use the current keyboard layout, the installed system uses Canadian French"
+luks_password=
+if [ "$encrypt" = true ]; then
+    luks_password=$(ask_password "Disk passphrase") || die "no passphrase given"
+fi
+dd_password=$(ask_password "Password for dd") || die "no password given"
+root_password=$dd_password
+answer=
+read -rp "Use the same password for root? [Y/n] " answer || die "no answer given"
+case $answer in
+[nN]*) root_password=$(ask_password "Password for root") || die "no password given" ;;
+esac
+
+echo
+echo "Installing '$host' to $disk ($target)"
+lsblk -dno SIZE,MODEL,SERIAL "$disk"
+answer=
+read -rp "Everything on it will be LOST. Type 'yes' to continue: " answer || true
+[ "$answer" = yes ] || die "aborted, nothing was changed"
+echo "No more questions, this will take a while"
+
+if [ "$encrypt" = true ]; then
+    trap 'rm -f "$luks_file"' EXIT
+    (umask 077; printf '%s' "$luks_password" > "$luks_file")
+fi
+if [ -n "$offline" ]; then
+    "$disko/bin/disko-destroy-format-mount" --yes-wipe-all-disks
+else
+    disko --mode destroy,format,mount --yes-wipe-all-disks --flake "$PWD#$host"
+fi
+rm -f "$luks_file"
+mountpoint -q /mnt || die "nothing mounted on /mnt, not installing"
+
+if [ -n "$offline" ]; then
+    # The live store is in RAM, copy directly to the disk
+    nix copy "${from[@]}" --to /mnt "$system"
+    nixos-install --system "$system" --no-channel-copy --no-root-passwd
+else
+    nixos-install --flake "$PWD#$host" --no-root-passwd
+fi
+
+printf '%s\n' "root:$root_password" "dd:$dd_password" | nixos-enter --root /mnt -c chpasswd
 
 if [ ! -e /mnt/home/dd/nix ]; then
     mkdir -p /mnt/home/dd
