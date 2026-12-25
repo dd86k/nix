@@ -9,6 +9,8 @@
 
   outputs = { nixpkgs, disko, ... }:
     let
+      system = "x86_64-linux";
+      pkgs = nixpkgs.legacyPackages.${system};
       mkHost = name: nixpkgs.lib.nixosSystem {
         modules = [
           disko.nixosModules.disko
@@ -22,5 +24,12 @@
       };
     in {
       nixosConfigurations = nixpkgs.lib.genAttrs [ "desktop" "t430" "qemu" ] mkHost;
+
+      # Installer, for "nix run" from the live ISO
+      packages.${system}.default = pkgs.writeShellApplication {
+        name = "installer";
+        runtimeInputs = [ pkgs.git disko.packages.${system}.disko ];
+        text = builtins.readFile ./install.sh;
+      };
     };
 }
