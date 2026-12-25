@@ -21,6 +21,6 @@
         ];
       };
     in {
-      nixosConfigurations = nixpkgs.lib.genAttrs [ "t430" "qemu" ] mkHost;
+      nixosConfigurations = nixpkgs.lib.genAttrs [ "desktop" "t430" "qemu" ] mkHost;
     };
 }
